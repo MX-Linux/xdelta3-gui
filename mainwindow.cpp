@@ -867,7 +867,12 @@ QString MainWindow::formatFileSize(qint64 bytes)
 QString MainWindow::makeTempPath(const QString &finalPath)
 {
     QFileInfo fi(finalPath);
-    QTemporaryFile tmp(fi.absolutePath() + "/." + fi.fileName() + ".part-XXXXXX");
+    // Keep the template short even at NAME_MAX, and distinct from the final
+    // name even if the user picks a name matching the temporary pattern.
+    const QString pattern = fi.fileName().startsWith(".xdgui-", Qt::CaseInsensitive)
+                                ? QStringLiteral(".part-XXXXXX")
+                                : QStringLiteral(".xdgui-XXXXXX");
+    QTemporaryFile tmp(fi.dir().filePath(pattern));
     tmp.setAutoRemove(false);
     if (!tmp.open()) {
         return QString();
