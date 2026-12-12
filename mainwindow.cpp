@@ -92,19 +92,14 @@ QString resolvedOutputPath(const QString &path)
 // the same data but not the same bytes as the original target.
 const QString rawPatchMarker = QStringLiteral("xdgui-raw-v1");
 
-// True only for an uncompressed VCDIFF file whose application header is
-// rawPatchMarker; such a patch must be decoded with -D as well. Anything else
-// (older patches, patches wrapped in external compression, a failed probe)
-// keeps xdelta3's default decode behavior, where a wrong guess fails with a
-// checksum error instead of producing different bytes.
-bool isRawBytePatch(const QString &patchPath)
+bool hasVcdiffMagic(const QString &patchPath)
 {
     QFile file(patchPath);
-    if (!file.open(QIODevice::ReadOnly) || file.read(3) != QByteArray("\xD6\xC3\xC4", 3)) {
-        return false;
-    }
-    file.close();
+    return file.open(QIODevice::ReadOnly) && file.read(3) == QByteArray("\xD6\xC3\xC4", 3);
+}
 
+bool hasRawPatchMarker(const QString &patchPath)
+{
     // printhdr only reads the first window header, so this returns quickly.
     QProcess probe;
     probe.setProcessEnvironment(Cmd::xdeltaEnvironment());
@@ -297,6 +292,8 @@ void MainWindow::cmdFinished(bool success, const QString &output)
 
     QString elapsedStr = formatElapsedTime(elapsedTimer.elapsed());
 
+    const bool decodeFailed = currentOp == Operation::ApplyPatch && !success && !cancelled;
+
     // Promote the temporary file to its final location only on success, so the
     // user's original file is never touched if the run failed or was cancelled.
     QString failureDetail = output;
@@ -360,6 +357,10 @@ void MainWindow::cmdFinished(bool success, const QString &output)
                                 tr("Error: Could not write the file.",
                                    "information that there was an error creating the file"),
                                 QMessageBox::Ok, this);
+                if (decodeFailed && !wrappedPatchCandidate.isEmpty() && hasRawPatchMarker(wrappedPatchCandidate)) {
+                    box.setInformativeText(tr("Decompress the patch file first, then select the decompressed patch "
+                                              "and try again. Keep the input file unchanged."));
+                }
                 if (!failureDetail.isEmpty()) {
                     box.setDetailedText(failureDetail);
                 }
@@ -522,7 +523,10 @@ void MainWindow::applyPatch()
 
     const QString inputPath = fileArg(ui->textInput->text());
     const QString patchPath = fileArg(ui->textApplyPatch->text());
-    const bool rawBytePatch = isRawBytePatch(patchPath);
+    // -D would also disable decompression of a wrapper around the patch.
+    // Keep default decoding for wrappers and probe them only on failure.
+    const bool plainPatch = hasVcdiffMagic(patchPath);
+    const bool rawBytePatch = plainPatch && hasRawPatchMarker(patchPath);
 
     const QString tempPath = makeTempPath(finalPath);
     if (tempPath.isEmpty()) {
@@ -534,6 +538,7 @@ void MainWindow::applyPatch()
     elapsedTimer.restart();
     cancelled = false;
     currentOp = Operation::ApplyPatch;
+    wrappedPatchCandidate = plainPatch ? QString() : patchPath;
     const quint64 thisRun = ++operationId;
     targetFileSize = -1;
     outputFinalPath = finalPath;

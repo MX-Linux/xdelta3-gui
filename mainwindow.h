@@ -58,6 +58,7 @@ private:
     Operation currentOp = Operation::None;
     quint64 operationId = 0; // bumped per run, identifies a specific operation
     bool cancelled = false;
+    QString wrappedPatchCandidate; // patch to check for a compressed wrapper if decoding fails
     QString outputFinalPath; // where the result should ultimately live
     QString outputTempPath;  // file xdelta3 actually writes to (promoted on success)
     bool outputMayReplace = false; // destination existed and the user approved overwriting it
