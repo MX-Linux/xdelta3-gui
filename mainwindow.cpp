@@ -484,15 +484,14 @@ void MainWindow::applyPatch()
     }
 
     QFileInfo outInfo(ui->textOutput->text());
-    // A dangling symlink is replaced as before; it cannot be a newer file.
     const bool mayReplace = outInfo.exists() || outInfo.isSymLink();
-    if (outInfo.exists()) {
-        if (!outInfo.isWritable()) {
+    if (mayReplace) {
+        if (outInfo.exists() && !outInfo.isWritable()) {
             QMessageBox::critical(this, tr("Error"), tr("Output file is not writable."));
             return;
         }
-        if (QMessageBox::No
-            == QMessageBox::question(
+        if (QMessageBox::Yes
+            != QMessageBox::question(
                 this, tr("File exists"),
                 tr("Output file exists, do you want to overwrite?", "warning about overwriting an existing file"))) {
             return;
@@ -656,15 +655,14 @@ void MainWindow::createPatch()
     }
 
     QFileInfo patchInfo(ui->textPatch->text());
-    // A dangling symlink is replaced as before; it cannot be a newer file.
     const bool mayReplace = patchInfo.exists() || patchInfo.isSymLink();
-    if (patchInfo.exists()) {
-        if (!patchInfo.isWritable()) {
+    if (mayReplace) {
+        if (patchInfo.exists() && !patchInfo.isWritable()) {
             QMessageBox::critical(this, tr("Error"), tr("Delta file is not writable."));
             return;
         }
-        if (QMessageBox::No
-            == QMessageBox::question(
+        if (QMessageBox::Yes
+            != QMessageBox::question(
                 this, tr("File exists", "warning about overwriting file"),
                 tr("Delta file exists, do you want to overwrite?", "warning about overwriting file"))) {
             return;
