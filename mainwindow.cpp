@@ -134,8 +134,9 @@ int publishFile(const QByteArray &tempName, const QByteArray &finalName, bool ma
         ::unlink(tempName.constData());
         return 0;
     }
-    struct stat finalSt {};
-    if (errno == EEXIST) {
+    const int linkError = errno;
+    if (linkError == EEXIST) {
+        struct stat finalSt {};
         // A retransmitted NFS LINK can report EEXIST although it succeeded.
         struct stat tempSt {};
         if (::stat(tempName.constData(), &tempSt) == 0 && ::lstat(finalName.constData(), &finalSt) == 0
@@ -145,11 +146,8 @@ int publishFile(const QByteArray &tempName, const QByteArray &finalName, bool ma
         }
         return EEXIST;
     }
-    // No hard links either (e.g. FAT): best effort, check and then rename.
-    if (::lstat(finalName.constData(), &finalSt) == 0) {
-        return EEXIST;
-    }
-    return std::rename(tempName.constData(), finalName.constData()) == 0 ? 0 : errno;
+    // A check followed by plain rename would overwrite a concurrent writer.
+    return linkError;
 }
 } // namespace
 
