@@ -169,6 +169,7 @@ MainWindow::MainWindow(const QString &patchFile, QWidget *parent)
       ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    lastSuggestedPatch = ui->textPatch->text();
     progressProcess = new QProcess(this);
     connect(progressProcess, &QProcess::readyReadStandardOutput, this, &MainWindow::handleProgressOutput);
     connect(progressProcess, &QProcess::readyReadStandardError, this, &MainWindow::handleProgressOutput);
@@ -821,6 +822,11 @@ void MainWindow::setConnections()
 
 void MainWindow::setPatchName()
 {
+    const QString current = ui->textPatch->text();
+    if (!current.isEmpty() && current != lastSuggestedPatch) {
+        return;
+    }
+
     QString sourceBase = QFileInfo(ui->textSource->text()).completeBaseName();
     QString targetBase = QFileInfo(ui->textTarget->text()).completeBaseName();
     QString targetDir = QFileInfo(ui->textTarget->text()).absolutePath();
@@ -829,7 +835,8 @@ void MainWindow::setPatchName()
         patchName = sourceBase + "-patch.xdelta3";
     else
         patchName = sourceBase + "_to_" + targetBase + ".xdelta3";
-    ui->textPatch->setText(targetDir + "/" + patchName);
+    lastSuggestedPatch = targetDir + "/" + patchName;
+    ui->textPatch->setText(lastSuggestedPatch);
 }
 
 QString MainWindow::formatElapsedTime(qint64 ms)
