@@ -73,6 +73,19 @@ QString fileArg(const QString &path)
     return path.startsWith('-') ? QStringLiteral("./") + path : path;
 }
 
+// Resolve the parent before Qt can simplify "symlink/.." lexically. Leave
+// the last component intact so publication replaces a link, never its target.
+QString resolvedOutputPath(const QString &path)
+{
+    const QFileInfo file(path);
+    const QFileInfo parent(file.path());
+    const QString directory = parent.canonicalFilePath();
+    if (directory.isEmpty() || !parent.isDir()) {
+        return {};
+    }
+    return QDir(directory).filePath(file.fileName());
+}
+
 // Patches created by this GUI encode the raw bytes of their inputs (-D) and
 // carry this marker in the VCDIFF application header. Without -D, xdelta3
 // decompresses gzip/bzip2/xz inputs and recompresses the result, which yields
@@ -483,7 +496,12 @@ void MainWindow::applyPatch()
         return;
     }
 
-    QFileInfo outInfo(ui->textOutput->text());
+    const QString finalPath = resolvedOutputPath(ui->textOutput->text());
+    if (finalPath.isEmpty()) {
+        QMessageBox::critical(this, tr("Error"), tr("Parent directory does not exist."));
+        return;
+    }
+    QFileInfo outInfo(finalPath);
     const bool mayReplace = outInfo.exists() || outInfo.isSymLink();
     if (mayReplace) {
         if (outInfo.exists() && !outInfo.isWritable()) {
@@ -505,7 +523,6 @@ void MainWindow::applyPatch()
     const QString patchPath = fileArg(ui->textApplyPatch->text());
     const bool rawBytePatch = isRawBytePatch(patchPath);
 
-    const QString finalPath = ui->textOutput->text();
     const QString tempPath = makeTempPath(finalPath);
     if (tempPath.isEmpty()) {
         QMessageBox::critical(this, tr("Error"),
@@ -605,16 +622,17 @@ void MainWindow::validateFile(QLineEdit *le)
     }
     QFileInfo info(text);
     if (le == ui->textPatch || le == ui->textOutput) {
-        if (info.exists()) {
+        info.setFile(resolvedOutputPath(text));
+        if (info.filePath().isEmpty()) {
+            error = tr("Parent directory does not exist.");
+        } else if (info.exists()) {
             if (info.isDir()) {
                 error = tr("Path exists but is a directory.");
             } else if (!info.isWritable()) {
                 error = tr("File is not writable.");
             }
         } else {
-            if (!info.absoluteDir().exists()) {
-                error = tr("Parent directory does not exist.");
-            } else if (!QFileInfo(info.absolutePath()).isWritable()) {
+            if (!QFileInfo(info.absolutePath()).isWritable()) {
                 error = tr("Parent directory is not writable.");
             } else if (info.fileName().isEmpty()) {
                 error = tr("Filename cannot be empty.");
@@ -654,7 +672,12 @@ void MainWindow::createPatch()
         return;
     }
 
-    QFileInfo patchInfo(ui->textPatch->text());
+    const QString finalPath = resolvedOutputPath(ui->textPatch->text());
+    if (finalPath.isEmpty()) {
+        QMessageBox::critical(this, tr("Error"), tr("Parent directory does not exist."));
+        return;
+    }
+    QFileInfo patchInfo(finalPath);
     const bool mayReplace = patchInfo.exists() || patchInfo.isSymLink();
     if (mayReplace) {
         if (patchInfo.exists() && !patchInfo.isWritable()) {
@@ -672,7 +695,6 @@ void MainWindow::createPatch()
         return;
     }
 
-    const QString finalPath = ui->textPatch->text();
     const QString tempPath = makeTempPath(finalPath);
     if (tempPath.isEmpty()) {
         QMessageBox::critical(this, tr("Error"),
