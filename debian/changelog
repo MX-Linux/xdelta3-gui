@@ -1,3 +1,17 @@
+xdelta3-gui (26.12) mx; urgency=medium
+
+  * Keep the chosen patch name and folder when the source or target changes
+  * Allow long filenames when saving patches and output files
+  * Ask before replacing a broken symbolic link
+  * Save to the correct folder when the output path goes through a symbolic
+    link and then up one directory
+  * Stop saving if the drive cannot guarantee that a new file will not
+    overwrite one created while the patch was running
+  * Explain when to decompress the patch and retry with the same input file
+  * Offer an x86-64 AppImage on GitHub with xdelta3 and progress included
+
+ -- Adrian <adrian@mxlinux.org>  Fri, 11 Dec 2026 23:07:09 -0500
+
 xdelta3-gui (26.11) mx; urgency=medium
 
   * Reproduce compressed files byte for byte with newly created patches
